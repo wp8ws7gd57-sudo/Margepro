@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#121212">
+  <title>MargePro</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #121212; color: #ffffff; margin: 0; padding: 20px; max-width: 480px; margin: auto; }
+    h1 { color: #D4AF37; font-size: 22px; margin-bottom: 18px; letter-spacing: 0.5px; }
+    label { display: block; font-size: 13px; color: #aaaaaa; margin-bottom: 6px; margin-top: 12px; }
+    select, input {
+      width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #333;
+      background: #1e1e1e; color: #fff; font-size: 16px; outline: none;
+    }
+    select:focus, input:focus { border-color: #D4AF37; }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+    .card {
+      background: #1e1e1e; border-radius: 14px; padding: 18px; margin-top: 20px;
+      border: 1px solid #2c2c2c;
+    }
+    .benef-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .benef-val { font-size: 26px; font-weight: 800; }
+    .pos { color: #4CAF50; }
+    .neg { color: #E53935; }
+    .line { display: flex; justify-content: space-between; font-size: 14px; padding: 6px 0; color: #ccc; }
+    .line strong { color: #fff; }
+    hr { border: none; border-top: 1px solid #333; margin: 10px 0; }
+    .btn {
+      width: 100%; padding: 13px; border: none; border-radius: 10px; font-size: 15px;
+      font-weight: bold; margin-top: 12px; cursor: pointer;
+    }
+    .btn-gold { background: #D4AF37; color: #000; }
+    .btn-dark { background: #2c2c2c; color: #fff; }
+    .hist-item {
+      background: #1a1a1a; padding: 12px; border-radius: 10px; margin-top: 8px;
+      display: flex; justify-content: space-between; align-items: center; font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <h1>CALCULATEUR MARGE PRO</h1>
+
+  <label>Plateforme de vente</label>
+  <select id="plateforme" onchange="calculer()">
+    <option value="0|0">2ememain / Direct (0%)</option>
+    <option value="0|0">Vinted Vendeur (0%)</option>
+    <option value="0.13|0.35">eBay (~13% + 0,35 €)</option>
+    <option value="0.05|0">Leboncoin Paiement sécurisé (~5%)</option>
+    <option value="0.029|0.30">Shopify / Stripe (~2,9% + 0,30 €)</option>
+  </select>
+
+  <label>Nom de l'article (optionnel pour l'historique)</label>
+  <input type="text" id="nom" placeholder="Ex: Perceuse Makita 18V">
+
+  <label>Prix d'achat (€)</label>
+  <input type="number" step="0.01" id="achat" placeholder="0.00" oninput="calculer()">
+
+  <label>Prix de revente visé (€)</label>
+  <input type="number" step="0.01" id="vente" placeholder="0.00" oninput="calculer()">
+
+  <div class="row">
+    <div>
+      <label>Port à ta charge (€)</label>
+      <input type="number" step="0.01" id="port" placeholder="0.00" oninput="calculer()">
+    </div>
+    <div>
+      <label>Emballage (€)</label>
+      <input type="number" step="0.01" id="emb" placeholder="0.00" oninput="calculer()">
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="benef-row">
+      <span><strong>BÉNÉFICE NET</strong></span>
+      <span id="benefice" class="benef-val">0,00 €</span>
+    </div>
+    <hr>
+    <div class="line"><span>Frais plateforme :</span><span id="frais">0,00 €</span></div>
+    <div class="line"><span>Coût total engagé :</span><span id="cout">0,00 €</span></div>
+    <div class="line"><span>Rentabilité (ROI) :</span><span id="roi">0,0 %</span></div>
+    <div class="line"><span>Prix min. sans perte :</span><strong id="seuil">0,00 €</strong></div>
+  </div>
+
+  <button class="btn btn-gold" onclick="sauvegarder()">Enregistrer dans l'historique</button>
+  <button class="btn btn-dark" onclick="reinitialiser()">Réinitialiser</button>
+
+  <div id="historique-bloc" style="margin-top: 24px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong style="color:#D4AF37;">HISTORIQUE DES AFFAIRES</strong>
+      <span id="total-mois" style="font-size:13px; color:#4CAF50;">Total : 0,00 €</span>
+    </div>
+    <div id="liste-historique"></div>
+  </div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js');
+    }
+
+    function calculer() {
+      const [taux, fixe] = document.getElementById('plateforme').value.split('|').map(Number);
+      const achat = parseFloat(document.getElementById('achat').value) || 0;
+      const vente = parseFloat(document.getElementById('vente').value) || 0;
+      const port = parseFloat(document.getElementById('port').value) || 0;
+      const emb = parseFloat(document.getElementById('emb').value) || 0;
+
+      const commission = vente > 0 ? (vente * taux) + fixe : 0;
+      const coutTotal = achat + port + emb + commission;
+      const benef = vente - coutTotal;
+      const roi = achat > 0 ? (benef / achat) * 100 : 0;
+      const seuil = (1 - taux) > 0 ? (achat + port + emb + fixe) / (1 - taux) : 0;
+
+      const elBenef = document.getElementById('benefice');
+      elBenef.textContent = benef.toFixed(2).replace('.', ',') + ' €';
+      elBenef.className = 'benef-val ' + (benef > 0 ? 'pos' : benef < 0 ? 'neg' : '');
+
+      document.getElementById('frais').textContent = commission.toFixed(2).replace('.', ',') + ' €';
+      document.getElementById('cout').textContent = coutTotal.toFixed(2).replace('.', ',') + ' €';
+      document.getElementById('roi').textContent = roi.toFixed(1).replace('.', ',') + ' %';
+      document.getElementById('seuil').textContent = seuil.toFixed(2).replace('.', ',') + ' €';
+
+      return { benef, vente };
+    }
+
+    function sauvegarder() {
+      const res = calculer();
+      const nom = document.getElementById('nom').value.trim() || 'Article sans nom';
+      if (res.vente <= 0) return;
+      const hist = JSON.parse(localStorage.getItem('margepro_hist') || '[]');
+      hist.unshift({ nom, benef: res.benef });
+      localStorage.setItem('margepro_hist', JSON.stringify(hist.slice(0, 30)));
+      afficherHistorique();
+    }
+
+    function afficherHistorique() {
+      const hist = JSON.parse(localStorage.getItem('margepro_hist') || '[]');
+      const liste = document.getElementById('liste-historique');
+      let total = 0;
+      liste.innerHTML = '';
+      hist.forEach((item, index) => {
+        total += item.benef;
+        const couleur = item.benef >= 0 ? '#4CAF50' : '#E53935';
+        liste.innerHTML += `<div class="hist-item">
+          <span>${item.nom}</span>
+          <strong style="color:${couleur}">${item.benef >= 0 ? '+' : ''}${item.benef.toFixed(2).replace('.', ',')} €</strong>
+        </div>`;
+      });
+      document.getElementById('total-mois').textContent = 'Total : ' + total.toFixed(2).replace('.', ',') + ' €';
+    }
+
+    function reinitialiser() {
+      ['nom', 'achat', 'vente', 'port', 'emb'].forEach(id => document.getElementById(id).value = '');
+      calculer();
+    }
+
+    afficherHistorique();
+  </script>
+</body>
+</html>
