@@ -1,0 +1,17 @@
+{
+  "name": "MargePro - Calculateur Achat Revente",
+  "short_name": "MargePro",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#121212",
+  "theme_color": "#121212",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "https://via.placeholder.com/512/121212/D4AF37?text=MP",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
